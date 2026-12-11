@@ -19,6 +19,8 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.Chest;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -277,6 +279,44 @@ class ChestListenerTest extends CommonTestSetup {
         listener.onInventoryMove(event);
 
         verify(event, never()).getSource();
+        verify(event, never()).setCancelled(true);
+    }
+
+    private InventoryMoveItemEvent moveFromDoubleChest(Location left, Location right) {
+        Chest leftChest = mock(Chest.class);
+        when(leftChest.getLocation()).thenReturn(left);
+        Chest rightChest = mock(Chest.class);
+        when(rightChest.getLocation()).thenReturn(right);
+        DoubleChest doubleChest = mock(DoubleChest.class);
+        when(doubleChest.getLeftSide(false)).thenReturn(leftChest);
+        when(doubleChest.getRightSide(false)).thenReturn(rightChest);
+        // The midpoint of a double chest floors to the lower half, which is the ordinary chest here
+        InventoryMoveItemEvent event = moveFrom(left);
+        when(event.getSource().getHolder(false)).thenReturn(doubleChest);
+        return event;
+    }
+
+    @Test
+    void testHopperCannotPullFromDoubleChestWithDeathChestHalf() {
+        when(manager.hasPlacedChests()).thenReturn(true);
+        Location ordinaryLocation = new Location(gameWorld, 4, 70, 5);
+        when(manager.getChestAt(any(Location.class))).thenReturn(Optional.empty());
+        when(manager.getChestAt(chestLocation)).thenReturn(Optional.of(chest));
+        InventoryMoveItemEvent event = moveFromDoubleChest(ordinaryLocation, chestLocation);
+
+        listener.onInventoryMove(event);
+
+        verify(event).setCancelled(true);
+    }
+
+    @Test
+    void testHopperCanPullFromOrdinaryDoubleChest() {
+        when(manager.hasPlacedChests()).thenReturn(true);
+        when(manager.getChestAt(any(Location.class))).thenReturn(Optional.empty());
+        InventoryMoveItemEvent event = moveFromDoubleChest(new Location(gameWorld, 4, 70, 5), chestLocation);
+
+        listener.onInventoryMove(event);
+
         verify(event, never()).setCancelled(true);
     }
 

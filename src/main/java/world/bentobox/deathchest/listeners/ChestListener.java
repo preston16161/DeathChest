@@ -4,6 +4,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.bukkit.Location;
+import org.bukkit.block.Chest;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -15,6 +17,7 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.InventoryHolder;
 
 import world.bentobox.bentobox.api.localization.TextVariables;
 import world.bentobox.bentobox.api.user.User;
@@ -129,7 +132,8 @@ public class ChestListener implements Listener {
 
     /**
      * Stop hoppers and hopper minecarts pulling items out of a death chest. Moving items into
-     * a death chest is harmless, so only the source is checked.
+     * a death chest is harmless, so only the source is checked. A double chest is protected
+     * if either half is a death chest, because a hopper under either half pulls from both.
      *
      * @param e inventory move event
      */
@@ -139,9 +143,22 @@ public class ChestListener implements Listener {
         if (!addon.getSettings().isProtectFromHoppers() || !manager().hasPlacedChests()) {
             return;
         }
-        if (manager().getChestAt(e.getSource().getLocation()).isPresent()) {
+        InventoryHolder holder = e.getSource().getHolder(false);
+        if (holder instanceof DoubleChest doubleChest) {
+            if (isDeathChest(doubleChest.getLeftSide(false)) || isDeathChest(doubleChest.getRightSide(false))) {
+                e.setCancelled(true);
+            }
+        } else if (manager().getChestAt(e.getSource().getLocation()).isPresent()) {
             e.setCancelled(true);
         }
+    }
+
+    /**
+     * @param side one half of a double chest
+     * @return true if that half is a death chest
+     */
+    private boolean isDeathChest(InventoryHolder side) {
+        return side instanceof Chest chest && manager().getChestAt(chest.getLocation()).isPresent();
     }
 
     /**
